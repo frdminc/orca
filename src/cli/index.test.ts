@@ -172,6 +172,48 @@ describe('command aliases dispatch to the canonical handler', () => {
     )
   })
 
+  it('sends `worktree import` and `worktree unimport` with the resolved selector', async () => {
+    const worktree = { path: '/repo/.claude/worktrees/task' }
+    queueFixtures(
+      callMock,
+      okFixture('req', { outcome: 'imported', worktree }),
+      okFixture('req', { outcome: 'unimported', worktree })
+    )
+
+    await main(
+      ['worktree', 'import', '--worktree', 'path:/repo/.claude/worktrees/task', '--json'],
+      '/tmp/repo'
+    )
+    await main(
+      ['worktree', 'unimport', '--worktree', 'path:/repo/.claude/worktrees/task', '--json'],
+      '/tmp/repo'
+    )
+
+    expect(callMock).toHaveBeenNthCalledWith(1, 'worktree.import', {
+      worktree: 'path:/repo/.claude/worktrees/task'
+    })
+    expect(callMock).toHaveBeenNthCalledWith(2, 'worktree.unimport', {
+      worktree: 'path:/repo/.claude/worktrees/task'
+    })
+  })
+
+  it('prints the import outcome and path in text mode', async () => {
+    queueFixtures(
+      callMock,
+      okFixture('req', {
+        outcome: 'already-imported',
+        worktree: { path: '/repo/.claude/worktrees/task' }
+      })
+    )
+
+    await main(
+      ['worktree', 'import', '--worktree', 'path:/repo/.claude/worktrees/task'],
+      '/tmp/repo'
+    )
+
+    expect(logSpy.mock.calls.at(-1)?.[0]).toBe('already imported: /repo/.claude/worktrees/task')
+  })
+
   it('still runs `terminal focus` after the handler de-duplication', async () => {
     queueFixtures(callMock, okFixture('req', { focus: { ok: true } }))
 

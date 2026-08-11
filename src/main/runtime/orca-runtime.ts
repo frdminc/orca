@@ -356,6 +356,8 @@ import {
   type RuntimeTerminalDriverState,
   type RuntimeSyncWindowGraph,
   type RuntimeWorktreeListResult,
+  type RuntimeWorktreeImportResult,
+  type RuntimeWorktreeUnimportResult,
   type BrowserTabInfo,
   type BrowserScreencastResult
 } from '../../shared/runtime-types'
@@ -472,6 +474,10 @@ import {
   isLegacyRepoForExternalWorktreeVisibility,
   toDetectedWorktree
 } from '../../shared/worktree-ownership'
+import {
+  decideExternalWorktreeImport,
+  decideExternalWorktreeUnimport
+} from '../../shared/external-worktree-import'
 import {
   createAgentScratchWorktreePathMatcher,
   isAgentScratchRepoRootPath,
@@ -20983,6 +20989,62 @@ export class OrcaRuntimeService {
 
   async showManagedWorktree(worktreeSelector: string) {
     return await this.resolveWorktreeSelector(worktreeSelector)
+  }
+
+  /** Reveals a worktree Orca did not create by recording its path on the owning
+   *  repo. The git worktree is never created, moved, or modified, and no Orca
+   *  authorship metadata is written, so the checkout keeps the deletion
+   *  semantics it already had (#10671). */
+  async importExternalWorktree(worktreeSelector: string): Promise<RuntimeWorktreeImportResult> {
+    const target = await this.resolveExternalWorktreeImportTarget(worktreeSelector)
+    const decision = decideExternalWorktreeImport({
+      repo: target.repo,
+      worktree: target.detected
+    })
+    if (decision.outcome === 'imported') {
+      await this.applyExternalWorktreeImportPaths(
+        target.repo.id,
+        decision.importedExternalWorktreePaths
+      )
+    }
+    return { outcome: decision.outcome, worktree: target.worktree }
+  }
+
+  /** Drops an explicit import so the worktree falls back to the repo's ordinary
+   *  visibility rules. This hides a worktree; it never deletes one. */
+  async unimportExternalWorktree(worktreeSelector: string): Promise<RuntimeWorktreeUnimportResult> {
+    const target = await this.resolveExternalWorktreeImportTarget(worktreeSelector)
+    const decision = decideExternalWorktreeUnimport({
+      repo: target.repo,
+      worktree: target.detected
+    })
+    if (decision.outcome === 'unimported') {
+      await this.applyExternalWorktreeImportPaths(
+        target.repo.id,
+        decision.importedExternalWorktreePaths
+      )
+    }
+    return { outcome: decision.outcome, worktree: target.worktree }
+  }
+
+  private async resolveExternalWorktreeImportTarget(worktreeSelector: string): Promise<{
+    worktree: ResolvedWorktree
+    repo: Repo
+    detected: DetectedWorktree
+  }> {
+    const worktree = await this.resolveWorktreeSelector(worktreeSelector)
+    const repo = await this.resolveRepoSelector(`id:${worktree.repoId}`)
+    return { worktree, repo, detected: this.toRuntimeDetectedWorktree(repo, worktree) }
+  }
+
+  private async applyExternalWorktreeImportPaths(
+    repoId: string,
+    importedExternalWorktreePaths: string[]
+  ): Promise<void> {
+    await this.updateRepo(`id:${repoId}`, { importedExternalWorktreePaths })
+    // Why: updateRepo only emits reposChanged, which refreshes repo records but
+    // leaves worktree lists untouched; visibility is recomputed from this event.
+    this.notifyWorktreesChanged(repoId)
   }
 
   async scanWorkspacePorts(repoId?: string): Promise<WorkspacePortScanResult> {

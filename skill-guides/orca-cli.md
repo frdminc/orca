@@ -116,6 +116,8 @@ ORCA worktree create --name independent-task --no-parent --json
 ORCA worktree set --worktree id:<repoId>::<worktreePath> --display-name "My Task" --json
 ORCA worktree set --worktree active --comment "reproduced bug; testing fix" --json
 ORCA worktree set --worktree active --workspace-status in-review --json
+ORCA worktree import --worktree path:<absolutePath> --json
+ORCA worktree unimport --worktree path:<absolutePath> --json
 ORCA worktree rm --worktree id:<repoId>::<worktreePath> --force --json
 ```
 
@@ -125,6 +127,13 @@ Selectors:
 - The full id is the exact `<repo-id>::<path>` value returned by `orca worktree create --json` or `orca worktree list --json`; a bare repo id is not a worktree id.
 - `active` / `current` for the enclosing Orca-managed worktree from the shell cwd
 - For `worktree create --parent-worktree` only, folder/worktree parent context keys are also valid: `folder:<folderId>`, `worktree:<repoId>::<worktreePath>`, `id:folder:<folderId>`, `id:worktree:<repoId>::<worktreePath>`
+
+Hidden worktrees:
+
+- Orca hides worktrees it did not create. `worktree import` reveals one by recording its path on the owning repo; it does not create, move, or check out anything, and does not mark the worktree as Orca-created.
+- This is the only way to reveal coding-agent scratch worktrees (paths such as `<repo>/.claude/worktrees/<name>`), which stay hidden even when the project is set to show non-Orca worktrees.
+- `active` and `current` resolve to the enclosing _visible_ worktree, so a hidden one cannot be addressed that way. Pass `path:$PWD` from inside it, or the absolute path.
+- Importing twice is a no-op and reports `already-imported`. `worktree unimport` drops the import so the worktree follows the repo's ordinary visibility rules again — it hides a worktree, it never deletes one.
 
 Lineage rules:
 

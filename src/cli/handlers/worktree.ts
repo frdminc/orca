@@ -3,10 +3,19 @@ import type {
   RuntimeWorktreePsResult,
   RuntimeWorktreeRecord,
   RuntimeWorktreeCreateResult,
-  RuntimeWorktreeRemoveResult
+  RuntimeWorktreeImportResult,
+  RuntimeWorktreeRemoveResult,
+  RuntimeWorktreeUnimportResult
 } from '../../shared/runtime-types'
 import type { CommandHandler } from '../dispatch'
-import { formatWorktreeList, formatWorktreePs, formatWorktreeShow, printResult } from '../format'
+import {
+  formatWorktreeImport,
+  formatWorktreeList,
+  formatWorktreePs,
+  formatWorktreeShow,
+  formatWorktreeUnimport,
+  printResult
+} from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import {
   getOptionalNullableNumberFlag,
@@ -194,6 +203,18 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
       worktree: await resolveCurrentWorktreeSelector(cwd, client)
     })
     printResult(result, json, formatWorktreeShow)
+  },
+  'worktree import': async ({ flags, client, cwd, json }) => {
+    const result = await client.call<RuntimeWorktreeImportResult>('worktree.import', {
+      worktree: await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
+    })
+    printResult(result, json, formatWorktreeImport)
+  },
+  'worktree unimport': async ({ flags, client, cwd, json }) => {
+    const result = await client.call<RuntimeWorktreeUnimportResult>('worktree.unimport', {
+      worktree: await getRequiredWorktreeSelector(flags, 'worktree', cwd, client)
+    })
+    printResult(result, json, formatWorktreeUnimport)
   },
   'worktree create': async ({ flags, client, cwd, json }) => {
     assertCreateParentFlagsCompatible(flags)

@@ -6,9 +6,11 @@ import type { PublicKnownRuntimeEnvironment } from '../shared/runtime-environmen
 import type {
   RuntimeRepoList,
   RuntimeRepoSearchRefs,
+  RuntimeWorktreeImportResult,
   RuntimeWorktreeListResult,
   RuntimeWorktreePsResult,
-  RuntimeWorktreeRecord
+  RuntimeWorktreeRecord,
+  RuntimeWorktreeUnimportResult
 } from '../shared/runtime-types'
 import type { MemorySnapshot, WorktreeMemory } from '../shared/types'
 
@@ -173,6 +175,23 @@ export function formatWorktreeShow(result: { worktree: RuntimeWorktreeRecord }):
         `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`
     )
     .join('\n')
+}
+
+export function formatWorktreeImport(result: RuntimeWorktreeImportResult): string {
+  if (result.outcome === 'already-imported') {
+    return `already imported: ${result.worktree.path}`
+  }
+  if (result.outcome === 'always-visible') {
+    return `already visible without an import: ${result.worktree.path}`
+  }
+  return `imported: ${result.worktree.path}`
+}
+
+export function formatWorktreeUnimport(result: RuntimeWorktreeUnimportResult): string {
+  if (result.outcome === 'not-imported') {
+    return `not imported: ${result.worktree.path}`
+  }
+  return `unimported: ${result.worktree.path}`
 }
 
 export function formatAutomationList(result: { automations: Automation[] }): string {
