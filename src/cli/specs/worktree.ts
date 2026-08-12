@@ -33,7 +33,7 @@ export const WORKTREE_COMMAND_SPECS: CommandSpec[] = [
       'Records the resolved worktree path on its repo so the sidebar shows it. Nothing is created, moved, or checked out, and the worktree is not marked as Orca-created.',
       'Use this for durable worktrees a project or agent CLI already manages, including coding-agent scratch paths such as .claude/worktrees, which stay hidden even when the repo is set to show non-Orca worktrees.',
       'Selectors resolve against worktrees git reports for a registered repo; an unknown path fails with selector_not_found.',
-      'active and current resolve to the enclosing visible worktree, so a hidden one cannot be addressed that way — pass path:$PWD from inside it.',
+      'active and current resolve to the enclosing visible worktree, so a hidden one cannot be addressed that way — pass the worktree absolute path; path:$PWD is a shorthand for POSIX shells and PowerShell only.',
       'Repeating the command is a no-op and reports already-imported.'
     ],
     examples: [
@@ -47,7 +47,7 @@ export const WORKTREE_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca worktree unimport --worktree <selector> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'worktree'],
     notes: [
-      'Removes the path from the repo import list only. This hides a worktree; it never deletes one — use `orca worktree rm` to remove a checkout.',
+      'Removes the path from the repo import list only. This changes visibility only and never deletes a checkout — use `orca worktree rm` for that.',
       'A worktree that is visible for another reason, such as the repo-wide non-Orca visibility setting, stays visible.'
     ],
     examples: ['orca worktree unimport --worktree path:/repo/.claude/worktrees/task --json']

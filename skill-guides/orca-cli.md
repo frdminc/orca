@@ -132,8 +132,8 @@ Hidden worktrees:
 
 - Orca hides worktrees it did not create. `worktree import` reveals one by recording its path on the owning repo; it does not create, move, or check out anything, and does not mark the worktree as Orca-created.
 - This is the only way to reveal coding-agent scratch worktrees (paths such as `<repo>/.claude/worktrees/<name>`), which stay hidden even when the project is set to show non-Orca worktrees.
-- `active` and `current` resolve to the enclosing _visible_ worktree, so a hidden one cannot be addressed that way. Pass `path:$PWD` from inside it, or the absolute path.
-- Importing twice is a no-op and reports `already-imported`. `worktree unimport` drops the import so the worktree follows the repo's ordinary visibility rules again — it hides a worktree, it never deletes one.
+- `active` and `current` resolve to the enclosing _visible_ worktree, so a hidden one cannot be addressed that way. Pass the worktree's absolute path; `path:$PWD` is a shorthand for POSIX shells and PowerShell only.
+- Importing twice is a no-op and reports `already-imported`. `worktree unimport` drops the import so the worktree follows the repo's ordinary visibility rules again — it only changes visibility, and never deletes a worktree.
 
 Lineage rules:
 
