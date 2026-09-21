@@ -34,7 +34,13 @@ function verifyPackagedDaemonEntryBoots(resourcesDir, options = {}) {
   const execPath = options.execPath || process.execPath
   const entryPath = assertPackagedDaemonEntryExists(resourcesDir)
 
-  const result = spawnSync(execPath, [entryPath], { encoding: 'utf8', timeout: 10_000 })
+  // Why configurable: the packaged graph loads cold right after a 1 GB copy, and
+  // a loaded dev box can exceed the CI-tuned budget without anything being wrong.
+  const timeout = Number.parseInt(process.env.ORCA_PACKAGED_DAEMON_PROBE_TIMEOUT_MS ?? '', 10)
+  const result = spawnSync(execPath, [entryPath], {
+    encoding: 'utf8',
+    timeout: Number.isFinite(timeout) && timeout > 0 ? timeout : 10_000
+  })
   if (result.error) {
     throw new Error(
       `[verify-packaged-daemon-entry] could not launch daemon-entry.js: ${result.error.message}`
