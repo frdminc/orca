@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -29,8 +29,29 @@ createHelperApp()
 
 function buildUniversalBinary() {
   const builtBinaries = universalTriples.map((triple) => {
-    run('swift', ['build', '-c', 'release', '--package-path', packagePath, '--triple', triple])
-    return path.join(packagePath, '.build', triple, 'release', 'orca-computer-use-macos')
+    // Why a per-triple scratch path and --show-bin-path: Swift 6.4's build
+    // system lays products out under `.build/out/Products/<config>` for every
+    // triple, so the old `.build/<triple>/release` guess finds nothing and a
+    // shared scratch dir lets the second slice overwrite the first.
+    const buildArgs = [
+      'build',
+      '-c',
+      'release',
+      '--package-path',
+      packagePath,
+      '--scratch-path',
+      path.join(packagePath, '.build', triple),
+      '--triple',
+      triple
+    ]
+    run('swift', buildArgs)
+    const binPath = execFileSync('swift', [...buildArgs, '--show-bin-path'], {
+      encoding: 'utf8'
+    })
+      .trim()
+      .split('\n')
+      .at(-1)
+    return path.join(binPath, 'orca-computer-use-macos')
   })
   mkdirSync(path.dirname(binaryPath), { recursive: true })
   run('lipo', ['-create', ...builtBinaries, '-output', binaryPath])
