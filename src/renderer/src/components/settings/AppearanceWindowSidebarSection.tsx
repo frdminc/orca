@@ -25,6 +25,7 @@ import { LeftSidebarAppearanceSetting } from './LeftSidebarAppearanceSetting'
 import {
   getLeftSidebarAppearanceEntry,
   getShowPinnedWorktreesInGroupsEntry,
+  getSidebarDenseRowsEntry,
   getWorkspaceCardLayoutEntry
 } from './appearance-sidebar-search'
 import { translate } from '@/i18n/i18n'
@@ -79,6 +80,7 @@ export function AppearanceWindowSidebarSection({
   const leftSidebarAppearanceEntry = getLeftSidebarAppearanceEntry()
   const sidebarEntries = getSidebarEntries()
   const workspaceCardLayoutEntry = getWorkspaceCardLayoutEntry()
+  const sidebarDenseRowsEntry = getSidebarDenseRowsEntry()
   const layoutEntries = getLayoutEntries()
   const followSymlinkEntry = getFollowSymlinkedDirectoriesEntry()
   const statusBarTitle = translate(
@@ -106,6 +108,7 @@ export function AppearanceWindowSidebarSection({
     )
   const sidebarAdvancedMatches = matchesSettingsSearch(searchQuery, [
     workspaceCardLayoutEntry,
+    sidebarDenseRowsEntry,
     ...sidebarEntries
   ])
   const fileExplorerAdvancedMatches = matchesSettingsSearch(searchQuery, layoutEntries)
@@ -239,6 +242,22 @@ export function AppearanceWindowSidebarSection({
                           ]}
                         />
                       }
+                    />
+                  </SearchableSetting>
+
+                  <SearchableSetting
+                    title={sidebarDenseRowsEntry.title}
+                    description={sidebarDenseRowsEntry.description}
+                    keywords={sidebarDenseRowsEntry.keywords}
+                  >
+                    <SettingsSwitchRow
+                      label={sidebarDenseRowsEntry.title}
+                      description={sidebarDenseRowsEntry.description}
+                      checked={settings.sidebarDenseRows === true}
+                      onChange={() =>
+                        updateSettings({ sidebarDenseRows: settings.sidebarDenseRows !== true })
+                      }
+                      ariaLabel={sidebarDenseRowsEntry.title}
                     />
                   </SearchableSetting>
 

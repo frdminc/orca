@@ -1,4 +1,5 @@
 import type { NativeChatGlobalSettings } from './native-chat-appearance-settings'
+import type { SidebarSavedFilterView } from './sidebar-saved-filter-view'
 import type { ExecutionHostId } from './execution-host'
 import type { OrcaWorkspaceLayout } from './orca-workspace-layout'
 import type { GitHubProjectSettings } from './github/project-types'
@@ -500,6 +501,10 @@ export type GlobalSettings = NativeChatGlobalSettings & {
   experimentalEphemeralVms?: boolean
   /** Compact worktree cards: hide the metadata row when title and branch say the same thing. */
   compactWorktreeCards: boolean
+  /** Named sidebar filter queries (GitHub-style grammar). Optional for pre-feature profiles. */
+  sidebarSavedFilterViews?: SidebarSavedFilterView[]
+  /** Dense sidebar rows: single-line workspace rows with tighter spacing. Optional for pre-feature profiles. */
+  sidebarDenseRows?: boolean
   /** Legacy persisted key from the Experimental rollout; new writes use compactWorktreeCards. */
   experimentalCompactWorktreeCards?: boolean
   /** Active non-local runtime environment for client-routed RPC; null keeps local desktop behavior. */
