@@ -118,6 +118,24 @@ export async function saveTerminalAutocompleteEnabled(enabled: boolean): Promise
   await persistMirrored(AUTOCOMPLETE_KEY, value)
 }
 
+const SHOW_ALL_USAGE_PROVIDERS_KEY = 'orca:showAllUsageProvidersEnabled'
+
+// Why: default-off keeps the Accounts screen and Home usage card on Claude and
+// Codex; opting in adds every other provider the desktop reports. Not mirrored:
+// both readers are native screens, never hybrid-shell page routes.
+export async function loadShowAllUsageProvidersEnabled(): Promise<boolean> {
+  try {
+    const raw = await AsyncStorage.getItem(SHOW_ALL_USAGE_PROVIDERS_KEY)
+    return raw === 'true'
+  } catch {
+    return false
+  }
+}
+
+export async function saveShowAllUsageProvidersEnabled(enabled: boolean): Promise<void> {
+  await AsyncStorage.setItem(SHOW_ALL_USAGE_PROVIDERS_KEY, String(enabled))
+}
+
 const MOBILE_WEB_SHELL_KEY = 'orca:mobileWebShellEnabled'
 
 export type MobileShellBuildKind = 'native' | 'ota'

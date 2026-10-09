@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { openEnum, salvagedOptional } from '../../../src/shared/zod-salvage'
 
 const TimestampSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const AccountIdSchema = z.string().min(1)
@@ -29,19 +30,31 @@ const RateLimitResetCreditsSchema = z
   })
   .passthrough()
 
+export const RATE_LIMIT_PROVIDER_IDS = [
+  'claude',
+  'codex',
+  'gemini',
+  'opencode-go',
+  'kimi',
+  'minimax',
+  'grok',
+  'antigravity',
+  'cursor'
+] as const
+
+export type RateLimitProviderId = (typeof RATE_LIMIT_PROVIDER_IDS)[number]
+
+const UsageMetadataSchema = z
+  .object({
+    /** External tool that supplied the figures, e.g. 'aiuse'. */
+    externalSource: salvagedOptional('externalSource', z.string().min(1)).optional()
+  })
+  .passthrough()
+
 export const ProviderRateLimitsSchema = z
   .object({
-    provider: z.enum([
-      'claude',
-      'codex',
-      'gemini',
-      'opencode-go',
-      'kimi',
-      'minimax',
-      'grok',
-      'antigravity',
-      'cursor'
-    ]),
+    // Why: an id a newer host adds degrades to undefined, which only providerSlot rejects.
+    provider: openEnum(RATE_LIMIT_PROVIDER_IDS, undefined),
     session: RateLimitWindowSchema.nullable(),
     weekly: RateLimitWindowSchema.nullable(),
     fableWeekly: RateLimitWindowSchema.nullable().optional(),
@@ -50,20 +63,49 @@ export const ProviderRateLimitsSchema = z
       .array(RateLimitWindowSchema.extend({ name: z.string().min(1) }).passthrough())
       .optional(),
     rateLimitResetCredits: RateLimitResetCreditsSchema.nullable().optional(),
+    // Decorative: a malformed value is dropped rather than failing the snapshot.
+    // `.optional()` again so the inferred key is optional, not just possibly undefined.
+    planType: salvagedOptional('planType', z.string().nullable()).optional(),
+    usageMetadata: salvagedOptional('usageMetadata', UsageMetadataSchema).optional(),
     updatedAt: TimestampSchema,
     error: z.string().nullable(),
     status: z.enum(['idle', 'fetching', 'ok', 'error', 'unavailable'])
   })
   .passthrough()
 
-const InactiveAccountUsageSchema = z
-  .object({
-    accountId: AccountIdSchema,
-    rateLimits: ProviderRateLimitsSchema.nullable(),
-    updatedAt: TimestampSchema,
-    isFetching: z.boolean()
+export type ProviderRateLimits = z.infer<typeof ProviderRateLimitsSchema> & {
+  provider: RateLimitProviderId
+}
+
+/** One provider's limits in the slot named for it; a different or unknown id fails the slot. */
+function providerSlot(provider: RateLimitProviderId) {
+  return ProviderRateLimitsSchema.transform((limits, context): ProviderRateLimits => {
+    if (limits.provider !== provider) {
+      context.addIssue({
+        code: 'custom',
+        message: `Rate limits in the ${provider} slot use the wrong provider identity`,
+        input: limits.provider
+      })
+      return z.NEVER
+    }
+    return { ...limits, provider }
   })
-  .passthrough()
+}
+
+function extraProviderSlot(provider: RateLimitProviderId) {
+  return salvagedOptional(provider, providerSlot(provider).nullable()).optional()
+}
+
+function inactiveAccountUsageSchema(provider: 'claude' | 'codex') {
+  return z
+    .object({
+      accountId: AccountIdSchema,
+      rateLimits: providerSlot(provider).nullable(),
+      updatedAt: TimestampSchema,
+      isFetching: z.boolean()
+    })
+    .passthrough()
+}
 
 const RuntimeSelectionSchema = z
   .object({
@@ -173,56 +215,30 @@ export const AccountsSnapshotSchema = z
       .passthrough(),
     rateLimits: z
       .object({
-        claude: ProviderRateLimitsSchema.nullable(),
-        codex: ProviderRateLimitsSchema.nullable(),
+        claude: providerSlot('claude').nullable(),
+        codex: providerSlot('codex').nullable(),
         // Why: protocol-compatible hosts from before runtime targeting omit
         // these fields; their account selection semantics were host-only.
         claudeTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
         codexTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
-        inactiveClaudeAccounts: z.array(InactiveAccountUsageSchema),
-        inactiveCodexAccounts: z.array(InactiveAccountUsageSchema)
+        inactiveClaudeAccounts: z.array(inactiveAccountUsageSchema('claude')),
+        inactiveCodexAccounts: z.array(inactiveAccountUsageSchema('codex')),
+        // Why: older hosts omit these slots, and none gates an action, so a slot that
+        // fails to decode is dropped instead of refusing the Claude/Codex data beside it.
+        gemini: extraProviderSlot('gemini'),
+        opencodeGo: extraProviderSlot('opencode-go'),
+        kimi: extraProviderSlot('kimi'),
+        antigravity: extraProviderSlot('antigravity'),
+        minimax: extraProviderSlot('minimax'),
+        grok: extraProviderSlot('grok'),
+        cursor: extraProviderSlot('cursor')
       })
       .passthrough()
   })
   .passthrough()
-  .superRefine((snapshot, context) => {
-    if (snapshot.rateLimits.claude && snapshot.rateLimits.claude.provider !== 'claude') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Claude limits use the wrong provider identity',
-        path: ['rateLimits', 'claude', 'provider']
-      })
-    }
-    if (snapshot.rateLimits.codex && snapshot.rateLimits.codex.provider !== 'codex') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Codex limits use the wrong provider identity',
-        path: ['rateLimits', 'codex', 'provider']
-      })
-    }
-    for (const [index, entry] of snapshot.rateLimits.inactiveClaudeAccounts.entries()) {
-      if (entry.rateLimits && entry.rateLimits.provider !== 'claude') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Claude limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveClaudeAccounts', index, 'rateLimits', 'provider']
-        })
-      }
-    }
-    for (const [index, entry] of snapshot.rateLimits.inactiveCodexAccounts.entries()) {
-      if (entry.rateLimits && entry.rateLimits.provider !== 'codex') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Codex limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveCodexAccounts', index, 'rateLimits', 'provider']
-        })
-      }
-    }
-  })
 
 export type RateLimitWindow = z.infer<typeof RateLimitWindowSchema>
-export type ProviderRateLimits = z.infer<typeof ProviderRateLimitsSchema>
-export type InactiveAccountUsage = z.infer<typeof InactiveAccountUsageSchema>
+export type InactiveAccountUsage = z.infer<ReturnType<typeof inactiveAccountUsageSchema>>
 export type RateLimitRuntimeTarget = z.infer<typeof RateLimitRuntimeTargetSchema>
 export type ClaudeAccountSummary = z.infer<typeof ClaudeAccountSummarySchema>
 export type CodexAccountSummary = z.infer<typeof CodexAccountSummarySchema>

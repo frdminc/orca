@@ -8,6 +8,8 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
+    // Why: started before the provider fetches so a slow source overlaps them instead of adding to the cycle.
+    const pendingExternalUsage = this.collectExternalUsage(signal)
     const prepared = await this.prepareFetchAllCycle(signal, options)
     if (!prepared) {
       return
@@ -42,7 +44,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       return
     }
 
-    const claude =
+    const ownClaude =
       claudeResult.status === 'fulfilled'
         ? claudeResult.value
         : ({
@@ -55,7 +57,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
             status: 'error'
           } satisfies ProviderRateLimits)
 
-    const codex =
+    const ownCodex =
       codexResult.status === 'fulfilled'
         ? codexResult.value
         : ({
@@ -68,7 +70,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
             status: 'error'
           } satisfies ProviderRateLimits)
 
-    const gemini =
+    const ownGemini =
       geminiResult.status === 'fulfilled'
         ? geminiResult.value
         : ({
@@ -82,9 +84,10 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
           } satisfies ProviderRateLimits)
 
     // Why: Antigravity can only borrow a *successful* Gemini read; a Gemini failure is not an Antigravity failure.
-    const antigravity = deriveAntigravityRateLimits(gemini)
+    // Derived from Orca's own Gemini read so external Gemini figures are never republished as Antigravity's.
+    const ownAntigravity = deriveAntigravityRateLimits(ownGemini)
 
-    const opencodeGo =
+    const ownOpencodeGo =
       opencodeGoResult.status === 'fulfilled'
         ? opencodeGoResult.value
         : ({
@@ -100,7 +103,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
             status: 'error'
           } satisfies ProviderRateLimits)
 
-    const kimi =
+    const ownKimi =
       kimiResult.status === 'fulfilled'
         ? kimiResult.value
         : ({
@@ -112,7 +115,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
             status: 'error'
           } satisfies ProviderRateLimits)
 
-    const miniMax =
+    const ownMiniMax =
       miniMaxResult.status === 'fulfilled'
         ? miniMaxResult.value
         : ({
@@ -126,6 +129,20 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
                 : 'Unknown error',
             status: 'error'
           } satisfies ProviderRateLimits)
+
+    const externalUsage =
+      pendingExternalUsage instanceof Map ? pendingExternalUsage : await pendingExternalUsage
+    if (signal.aborted) {
+      return
+    }
+    // Why: a gated slot is a passthrough of the previous state (possibly null), never applied, so it is not merged.
+    const claude = claudeFetchGated ? ownClaude : this.mergeExternalUsage(ownClaude, externalUsage)
+    const codex = codexFetchGated ? ownCodex : this.mergeExternalUsage(ownCodex, externalUsage)
+    const gemini = this.mergeExternalUsage(ownGemini, externalUsage)
+    const antigravity = this.mergeExternalUsage(ownAntigravity, externalUsage)
+    const opencodeGo = this.mergeExternalUsage(ownOpencodeGo, externalUsage)
+    const kimi = this.mergeExternalUsage(ownKimi, externalUsage)
+    const miniMax = this.mergeExternalUsage(ownMiniMax, externalUsage)
 
     const latestCodexHome = this.resolveCodexHome(codexTarget)
     const latestClaudeAuthPreparation = await this.claudeAuthPreparationResolver?.(claudeTarget)
@@ -170,8 +187,12 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     // Why: apply a Codex result only when provenance and generation still match, else a raced in-flight fetch overwrites the new account.
     this.updateState({
       ...this.state,
+      // Why: merge after the live-session check so a fresh statusline reading is kept (and only gap-filled), not replaced by external figures.
       claude: shouldApplyClaude
-        ? this.resolveClaudeFetchApply(claude, previousState.claude)
+        ? this.mergeExternalUsage(
+            this.resolveClaudeFetchApply(ownClaude, previousState.claude),
+            externalUsage
+          )
         : this.state.claude,
       codex: shouldApplyCodex
         ? this.applyStalePolicy(codex, previousState.codex)
@@ -197,8 +218,14 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     if (signal.aborted) {
       return
     }
-    const grok = settleSiblingProviderResult('grok', grokSettled)
-    const cursor = settleSiblingProviderResult('cursor', cursorSettled)
+    const grok = this.mergeExternalUsage(
+      settleSiblingProviderResult('grok', grokSettled),
+      externalUsage
+    )
+    const cursor = this.mergeExternalUsage(
+      settleSiblingProviderResult('cursor', cursorSettled),
+      externalUsage
+    )
     // Why: the stale policy keeps a recent snapshot through a failed refresh, but
     // a snapshot belonging to a different Cursor account must not survive the
     // switch — the Accounts pane would name the new account beside the old

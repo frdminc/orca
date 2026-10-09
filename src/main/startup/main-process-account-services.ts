@@ -16,6 +16,7 @@ import { getKimiRuntimeTarget, resolveKimiHome } from '../kimi/kimi-runtime-home
 import { readMiniMaxSessionCookie } from '../minimax/minimax-cookie-store'
 import { readMiniMaxApiKey } from '../minimax/minimax-api-key-store'
 import { createAccountRuntimeTargetSettingsSync } from '../rate-limits/account-runtime-target-sync'
+import { EXTERNAL_USAGE_SOURCES } from '../rate-limits/external-sources/external-usage-source-registry'
 import { normalizeCodexRuntimeSelection } from '../codex-accounts/runtime-selection'
 import { normalizeClaudeRuntimeSelection } from '../claude-accounts/runtime-selection'
 import { isAgentStatusHooksEnabled } from '../agent-hooks/managed-agent-hook-controls'
@@ -107,6 +108,15 @@ export function initializeMainProcessAccountServices(): void {
         )
       })
     }
+    // Why: toggling an external usage source should repopulate (or clear) its figures now, not at the next poll.
+    if (EXTERNAL_USAGE_SOURCES.some((source) => source.settingsKey in updates)) {
+      void state.rateLimits?.refresh().catch((error: unknown) => {
+        console.warn(
+          '[rate-limits] Failed to refresh usage after an external source setting change:',
+          error
+        )
+      })
+    }
   })
   state.rateLimits.setClaudeAuthPreparationResolver((target) =>
     state.claudeRuntimeAuth!.prepareForRateLimitFetch(target)
@@ -135,6 +145,12 @@ export function initializeMainProcessAccountServices(): void {
     }
   })
   state.rateLimits.setGeminiCliOAuthEnabledResolver(() => store.getSettings().geminiCliOAuthEnabled)
+  state.rateLimits.setEnabledExternalSourcesResolver(() => {
+    const settings = store.getSettings()
+    return EXTERNAL_USAGE_SOURCES.filter((source) => settings[source.settingsKey]).map(
+      (source) => source.id
+    )
+  })
   state.rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   state.keybindings = new KeybindingService({
     homePath: app.getPath('home'),

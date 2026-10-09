@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron'
 import { hasMiniMaxSessionCookie } from '../../minimax/minimax-cookie-store'
 import { hasMiniMaxApiKey } from '../../minimax/minimax-api-key-store'
 import { RateLimitServiceAccountRefresh } from './service-account-refresh'
+import type { ExternalUsageSourceId } from '../external-sources/external-usage-source'
 import {
   type CodexAccountSelectionTarget,
   type CodexHomePathResolver,
@@ -50,6 +51,10 @@ export abstract class RateLimitServiceConfiguration extends RateLimitServiceAcco
 
   setGeminiCliOAuthEnabledResolver(resolver: GeminiCliOAuthEnabledResolver): void {
     this.geminiCliOAuthEnabledResolver = resolver
+  }
+
+  setEnabledExternalSourcesResolver(resolver: () => ExternalUsageSourceId[]): void {
+    this.enabledExternalSourcesResolver = resolver
   }
 
   setNetworkProxySettingsResolver(resolver: () => NetworkProxySettings): void {

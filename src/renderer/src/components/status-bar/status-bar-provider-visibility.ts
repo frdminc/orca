@@ -7,6 +7,7 @@ export type UsageProviderSettings = Pick<
   | 'claudeManagedAccounts'
   | 'opencodeSessionCookie'
   | 'geminiCliOAuthEnabled'
+  | 'aiuseUsageSourceEnabled'
 > & {
   // Why: Antigravity has no separate persisted usage credential in Orca. The
   // checked status-bar item is the durable user signal; StatusBar only sets
@@ -48,6 +49,14 @@ function hasUsageData(provider: ProviderRateLimits): boolean {
   )
 }
 
+// Why: figures filled in by an external usage source exist whatever Orca's own
+// credentials say, so they make a provider worth showing.
+export function hasExternalUsageSource(provider: ProviderRateLimits | null | undefined): boolean {
+  return (
+    provider != null && Boolean(provider.usageMetadata?.externalSource) && hasUsageData(provider)
+  )
+}
+
 function isProviderSnapshotPending(provider: ProviderRateLimits | null | undefined): boolean {
   return provider == null || (provider.status === 'fetching' && !hasUsageData(provider))
 }
@@ -63,7 +72,13 @@ export function isProviderConfigured(
 ): provider is ProviderRateLimits {
   // Why: renderer HMR can briefly run against an older main process whose rate-limit
   // payload predates newer provider keys, so missing snapshots arrive as undefined.
-  if (provider == null || provider.status === 'unavailable') {
+  if (provider == null) {
+    return false
+  }
+  if (hasExternalUsageSource(provider)) {
+    return true
+  }
+  if (provider.status === 'unavailable') {
     return false
   }
   if (provider.status === 'fetching' && !hasUsageData(provider)) {
@@ -79,6 +94,7 @@ export function hasUsageProviderSettings(
     (settings?.codexManagedAccounts?.length ?? 0) > 0 ||
     (settings?.claudeManagedAccounts?.length ?? 0) > 0 ||
     settings?.geminiCliOAuthEnabled === true ||
+    settings?.aiuseUsageSourceEnabled === true ||
     Boolean(settings?.opencodeSessionCookie?.trim()) ||
     settings?.opencodeGoApiKeyConfigured === true ||
     // Antigravity's durable signal requires geminiCliOAuthEnabled, so it is

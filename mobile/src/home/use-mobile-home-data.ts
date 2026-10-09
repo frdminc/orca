@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useRouter, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AccountsSnapshot } from '../components/AccountUsage'
-import { hasRenderableUsage } from '../components/AccountUsage'
+import { hasAnyRenderableUsage, useShowAllUsageProviders } from '../components/AccountUsage'
 import { loadHomeSnapshot, saveHomeSnapshot } from '../cache/home-snapshot-cache'
 import { getCachedWorktrees, setCachedWorktrees } from '../cache/worktree-cache'
 import {
@@ -146,6 +146,8 @@ export function useMobileHomeData() {
       }),
     [sortedHosts, connections.hostStates, worktreeInfo, lastVisited]
   )
+  // Why: with all providers shown, a host whose only usage is e.g. Cursor still earns a card.
+  const [showAllUsageProviders] = useShowAllUsageProviders()
   const accountsHosts = useMemo(() => {
     const items: { host: HostProfile; snapshot: AccountsSnapshot }[] = []
     for (const host of sortedHosts) {
@@ -153,13 +155,13 @@ export function useMobileHomeData() {
       if (
         connections.hostStates[host.id] === 'connected' &&
         snapshot &&
-        (hasRenderableUsage(snapshot, 'claude') || hasRenderableUsage(snapshot, 'codex'))
+        hasAnyRenderableUsage(snapshot, showAllUsageProviders)
       ) {
         items.push({ host, snapshot })
       }
     }
     return items
-  }, [sortedHosts, connections.hostStates, accountsByHost])
+  }, [sortedHosts, connections.hostStates, accountsByHost, showAllUsageProviders])
   const connectedHosts = useMemo(
     () => sortedHosts.filter((host) => connections.hostStates[host.id] === 'connected'),
     [sortedHosts, connections.hostStates]

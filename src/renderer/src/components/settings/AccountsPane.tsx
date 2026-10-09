@@ -19,6 +19,7 @@ import {
   getAccountsCodexSearchEntries,
   getAccountsGeminiSearchEntries,
   getAccountsCursorSearchEntries,
+  getAccountsExternalUsageSourcesSearchEntries,
   getAccountsGrokSearchEntries,
   getAccountsLocationSearchEntries,
   getAccountsMiniMaxSearchEntries,
@@ -38,6 +39,7 @@ import {
 import { Separator } from '../ui/separator'
 import { GrokAccountsSection } from './GrokAccountsSection'
 import { CursorAccountsSection } from './CursorAccountsSection'
+import { ExternalUsageSourcesSection } from './ExternalUsageSourcesSection'
 import type {
   AccountsPaneProps,
   AccountsPaneSectionModel,
@@ -384,6 +386,13 @@ export function AccountsPane({
     ) : null,
     matchesSettingsSearch(searchQuery, getAccountsCursorSearchEntries()) ? (
       <CursorAccountsSection key="cursor" />
+    ) : null,
+    matchesSettingsSearch(searchQuery, getAccountsExternalUsageSourcesSearchEntries()) ? (
+      <ExternalUsageSourcesSection
+        key="external-usage-sources"
+        settings={settings}
+        updateSettings={updateSettings}
+      />
     ) : null
   ].filter(Boolean)
 

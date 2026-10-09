@@ -448,6 +448,22 @@ describe('getWindowSections', () => {
   })
 })
 
+describe('ProviderPanel external source provenance', () => {
+  const session = { usedPercent: 40, windowMinutes: 300, resetsAt: null, resetDescription: null }
+
+  it('names the external source that supplied the figures', () => {
+    const p = provider({ status: 'ok', session, usageMetadata: { externalSource: 'aiuse' } })
+
+    expect(renderToStaticMarkup(createElement(ProviderPanel, { p }))).toContain('Via aiuse')
+  })
+
+  it('omits the provenance line for Orca-read figures', () => {
+    const p = provider({ status: 'ok', session })
+
+    expect(renderToStaticMarkup(createElement(ProviderPanel, { p }))).not.toContain('Via ')
+  })
+})
+
 describe('ProviderPanel reset rendering', () => {
   it('renders the Fable reset countdown when Claude reports a reset timestamp', () => {
     vi.useFakeTimers()

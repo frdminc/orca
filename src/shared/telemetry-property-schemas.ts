@@ -200,6 +200,8 @@ export const SETTINGS_CHANGED_WHITELIST = [
   'experimentalAgentHibernation',
   'experimentalEphemeralVms',
   'geminiCliOAuthEnabled',
+  // External usage sources
+  'aiuseUsageSourceEnabled',
   'openAgentTabsInChatByDefault'
 ] as const satisfies readonly BooleanGlobalSettingsKey[]
 export const settingsChangedKeySchema = z.enum(SETTINGS_CHANGED_WHITELIST)

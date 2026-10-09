@@ -69,12 +69,16 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       codexGeneration === this.codexFetchGeneration &&
       codexProvenance === this.getCodexProvenance(codexTarget, latestCodexHome.homePath)
 
+    // Why: single-provider refreshes reuse the last full cycle's external figures instead of re-reading every source.
+    const mergedCodex = this.mergeExternalUsage(codex, this.getCachedExternalUsage())
     if (shouldApplyCodex) {
-      this.trackActiveFailureStreak('codex', codex)
+      this.trackActiveFailureStreak('codex', mergedCodex)
     }
     this.updateState({
       ...this.state,
-      codex: shouldApplyCodex ? this.applyStalePolicy(codex, previousState.codex) : this.state.codex
+      codex: shouldApplyCodex
+        ? this.applyStalePolicy(mergedCodex, previousState.codex)
+        : this.state.codex
     })
   }
 
@@ -134,13 +138,18 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       claudeProvenance === latestClaudeProvenance &&
       this.isSameClaudeTarget(claudeTarget, this.claudeFetchTarget)
 
+    const externalUsage = this.getCachedExternalUsage()
     if (shouldApplyClaude) {
-      this.trackActiveFailureStreak('claude', claude)
+      this.trackActiveFailureStreak('claude', this.mergeExternalUsage(claude, externalUsage))
     }
     this.updateState({
       ...this.state,
+      // Why: merge after the live-session check so a fresh statusline reading is only gap-filled.
       claude: shouldApplyClaude
-        ? this.resolveClaudeFetchApply(claude, previousState.claude)
+        ? this.mergeExternalUsage(
+            this.resolveClaudeFetchApply(claude, previousState.claude),
+            externalUsage
+          )
         : this.state.claude
     })
   }
@@ -174,10 +183,11 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       return
     }
 
-    this.trackActiveFailureStreak('grok', grok)
+    const mergedGrok = this.mergeExternalUsage(grok, this.getCachedExternalUsage())
+    this.trackActiveFailureStreak('grok', mergedGrok)
     this.updateState({
       ...this.state,
-      grok: this.applyStalePolicy(grok, previousState.grok)
+      grok: this.applyStalePolicy(mergedGrok, previousState.grok)
     })
   }
 }

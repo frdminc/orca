@@ -16,11 +16,14 @@ const CLI_GATED_ITEMS: ReadonlySet<StatusBarItem> = new Set([
   'grok'
 ])
 
+// Why: an external usage source can know a CLI that is not on Orca's PATH
+// (another shell, another machine), so its figures outrank detection.
 export function isStatusBarItemAvailable(
   id: StatusBarItem,
-  detectedAgentIds: TuiAgent[] | null
+  detectedAgentIds: TuiAgent[] | null,
+  hasExternalUsage = false
 ): boolean {
-  if (!CLI_GATED_ITEMS.has(id)) {
+  if (hasExternalUsage || !CLI_GATED_ITEMS.has(id)) {
     return true
   }
   if (detectedAgentIds === null) {

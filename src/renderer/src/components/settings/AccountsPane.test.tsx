@@ -168,6 +168,19 @@ describe('AccountsPane', () => {
     ).not.toContain('disabled=""')
   })
 
+  it('renders the aiuse usage source toggle off by default under External usage sources', () => {
+    const markup = renderPane(getDefaultSettings('/tmp'))
+
+    expect(markup).toContain('id="accounts-external-usage-sources"')
+    expect(markup).toContain('External usage sources')
+    expect(markup).toContain('docs/reference/external-usage-sources.md')
+    const toggleIndex = markup.indexOf('aria-label="Read usage from aiuse"')
+    expect(toggleIndex).toBeGreaterThan(0)
+    expect(markup.slice(markup.lastIndexOf('<button', toggleIndex), toggleIndex)).toContain(
+      'aria-checked="false"'
+    )
+  })
+
   it('tells users to paste the OpenCode console session cookie, not auth alone', () => {
     const markup = renderPane(getDefaultSettings('/tmp'))
 

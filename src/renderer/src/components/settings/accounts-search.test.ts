@@ -16,6 +16,7 @@ vi.mock('./settings-search-keywords', () => ({
 }))
 
 import {
+  getAccountsExternalUsageSourcesSearchEntries,
   getAccountsMiniMaxSearchEntries,
   getAccountsOpencodeSearchEntries,
   getAccountsPaneSearchEntries
@@ -60,5 +61,21 @@ describe('getAccountsOpencodeSearchEntries', () => {
     expect(cookieEntry?.keywords).toEqual(
       expect.arrayContaining(['opencode', 'cookie', 'session', 'console', 'rate limit'])
     )
+  })
+})
+
+describe('getAccountsExternalUsageSourcesSearchEntries', () => {
+  it('surfaces the External usage sources section for aiuse and sibling-tool terms', () => {
+    const [entry] = getAccountsExternalUsageSourcesSearchEntries()
+
+    expect(entry.title).toBe('External usage sources')
+    expect(entry.keywords).toEqual(
+      expect.arrayContaining(['aiuse', 'external', 'usage source', 'quota', 'cswap', 'codexbar'])
+    )
+  })
+
+  it('is included in the rolled-up pane search entries', () => {
+    const titles = getAccountsPaneSearchEntries().map((entry) => entry.title)
+    expect(titles).toContain('External usage sources')
   })
 })

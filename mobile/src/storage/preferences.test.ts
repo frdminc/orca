@@ -12,6 +12,7 @@ import {
   loadHostSidebarWidth,
   loadMobileWebShellEnabled,
   loadPushNotificationsEnabled,
+  loadShowAllUsageProvidersEnabled,
   loadTerminalAutocompleteEnabled,
   loadTerminalLinkOpenMode,
   mobileShellBuildKind,
@@ -21,6 +22,7 @@ import {
   saveDisabledTerminalLiveInputHandles,
   saveHostSidebarWidth,
   savePushNotificationsEnabled,
+  saveShowAllUsageProvidersEnabled,
   saveTerminalAutocompleteEnabled,
   saveTerminalLinkOpenMode
 } from './preferences'
@@ -103,7 +105,11 @@ describe('session view preference', () => {
 
   it('loads and updates per-tab overrides under a host-and-worktree scoped key', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValue(
-      JSON.stringify({ 'tab-1': 'chat', 'tab-2': 'terminal', 'tab-3': 'bogus' })
+      JSON.stringify({
+        'tab-1': 'chat',
+        'tab-2': 'terminal',
+        'tab-3': 'bogus'
+      })
     )
 
     const loaded = await loadSessionViewOverrides('host/one', 'folder:C:\\repo')
@@ -287,7 +293,10 @@ describe('push notification preference', () => {
     vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) =>
       key === 'orca:pushNotificationsEnabled' ? legacy : null
     )
-    await expect(readPushNotificationsPreference()).resolves.toEqual({ value: null, loaded: true })
+    await expect(readPushNotificationsPreference()).resolves.toEqual({
+      value: null,
+      loaded: true
+    })
     await expect(loadPushNotificationsEnabled()).resolves.toBe(false)
   })
 
@@ -369,6 +378,47 @@ describe('terminal autocomplete preference', () => {
     await saveTerminalAutocompleteEnabled(false)
 
     expect(AsyncStorage.setItem).toHaveBeenCalledWith('orca:terminalAutocompleteEnabled', 'false')
+  })
+})
+
+describe('show all usage providers preference', () => {
+  beforeEach(() => {
+    vi.mocked(AsyncStorage.getItem).mockReset()
+    vi.mocked(AsyncStorage.setItem).mockReset()
+  })
+
+  it('defaults to disabled when unset', async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null)
+
+    await expect(loadShowAllUsageProvidersEnabled()).resolves.toBe(false)
+    expect(AsyncStorage.getItem).toHaveBeenCalledWith('orca:showAllUsageProvidersEnabled')
+  })
+
+  it('loads enabled only from the persisted true value', async () => {
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue('true')
+    await expect(loadShowAllUsageProvidersEnabled()).resolves.toBe(true)
+
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue('yes')
+    await expect(loadShowAllUsageProvidersEnabled()).resolves.toBe(false)
+  })
+
+  it('falls back to disabled when storage cannot be read', async () => {
+    vi.mocked(AsyncStorage.getItem).mockRejectedValue(new Error('storage unavailable'))
+
+    await expect(loadShowAllUsageProvidersEnabled()).resolves.toBe(false)
+  })
+
+  it('persists and reloads the selected value', async () => {
+    const storage = new Map<string, string>()
+    vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) => storage.get(key) ?? null)
+    vi.mocked(AsyncStorage.setItem).mockImplementation(async (key, value) => {
+      storage.set(key, value)
+    })
+    for (const enabled of [true, false]) {
+      await saveShowAllUsageProvidersEnabled(enabled)
+      await expect(loadShowAllUsageProvidersEnabled()).resolves.toBe(enabled)
+    }
+    expect([...storage]).toEqual([['orca:showAllUsageProvidersEnabled', 'false']])
   })
 })
 

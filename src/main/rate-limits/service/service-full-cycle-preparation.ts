@@ -8,7 +8,7 @@ import { readCursorAuthSession } from '../cursor-auth'
 import { fetchMiniMaxRateLimits } from '../minimax/minimax-fetcher'
 import { createHash } from 'node:crypto'
 import { fetchOpenCodeGoUsage } from '../opencode-go-usage-source-selection'
-import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
+import { RateLimitServiceExternalSources } from './service-external-sources'
 import type { SettledProviderResult } from './service-sibling-provider-result'
 import type {
   ClaudeRuntimeAuthPreparation,
@@ -46,7 +46,7 @@ export type FetchAllCyclePrepared = {
   cursorResultPromise: Promise<SettledProviderResult>
 }
 
-export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServiceFetchPolicy {
+export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServiceExternalSources {
   protected async prepareFetchAllCycle(
     signal: AbortSignal,
     options?: { force?: boolean }

@@ -1,12 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { ClaudeIcon, OpenAIIcon } from '../components/AgentIcons'
 import {
+  DetailedUsageBars,
   getActiveProviderRateLimits,
+  getHomeUsageProviders,
+  getProviderDisplayName,
   getUsageBarState,
-  hasActiveProviderUsage,
+  isAccountProviderKey,
   UsageBar,
-  type AccountsSnapshot,
-  type ProviderKey
+  UsageProviderIcon,
+  useShowAllUsageProviders,
+  type AccountsSnapshot
 } from '../components/AccountUsage'
 import { colors, radii, spacing } from '../theme/mobile-theme'
 import type { HostProfile } from '../transport/types'
@@ -15,6 +18,7 @@ export function MobileHomeAccountUsageCards(props: {
   items: { host: HostProfile; snapshot: AccountsSnapshot }[]
   onOpen: (hostId: string) => void
 }) {
+  const [showAll] = useShowAllUsageProviders()
   if (props.items.length === 0) {
     return null
   }
@@ -41,43 +45,49 @@ export function MobileHomeAccountUsageCards(props: {
                 {host.name}
               </Text>
             ) : null}
-            {(['claude', 'codex'] as ProviderKey[]).map((provider) => {
-              const active = provider === 'claude' ? claudeActive : codexActive
-              const accounts =
-                provider === 'claude' ? snapshot.claude.accounts : snapshot.codex.accounts
+            {getHomeUsageProviders(snapshot, showAll).map((provider) => {
+              const active =
+                provider === 'claude' ? claudeActive : provider === 'codex' ? codexActive : null
               const limits = getActiveProviderRateLimits(snapshot, provider)
-              if (accounts.length === 0 && !hasActiveProviderUsage(limits)) {
-                return null
-              }
               const sessionBar = getUsageBarState(limits, 'session')
               const weeklyBar = getUsageBarState(limits, 'weekly')
+              // Why: Claude/Codex always show the 5h/7d pair, as before; other providers
+              // only show the windows they report (Cursor, for one, has no 5h window).
+              const pairedBars = isAccountProviderKey(provider)
+              const showSession = pairedBars || limits?.session != null
+              const showWeekly = pairedBars || limits?.weekly != null
               return (
                 <View key={provider} style={styles.row}>
                   <View style={styles.icon}>
-                    {provider === 'claude' ? (
-                      <ClaudeIcon size={18} />
-                    ) : (
-                      <OpenAIIcon size={18} color={colors.textPrimary} />
-                    )}
+                    <UsageProviderIcon provider={provider} size={18} />
                   </View>
                   <View style={styles.info}>
                     <Text style={styles.email} numberOfLines={1}>
-                      {active?.email ?? 'System default'}
+                      {isAccountProviderKey(provider)
+                        ? (active?.email ?? 'System default')
+                        : getProviderDisplayName(provider)}
                     </Text>
-                    <View style={styles.bars}>
-                      <UsageBar
-                        label="5h"
-                        usedPercent={sessionBar.usedPercent}
-                        unavailable={sessionBar.unavailable}
-                        loading={sessionBar.loading}
-                      />
-                      <UsageBar
-                        label="7d"
-                        usedPercent={weeklyBar.usedPercent}
-                        unavailable={weeklyBar.unavailable}
-                        loading={weeklyBar.loading}
-                      />
-                    </View>
+                    {showSession || showWeekly ? (
+                      <View style={styles.bars}>
+                        {showSession ? (
+                          <UsageBar
+                            label="5h"
+                            usedPercent={sessionBar.usedPercent}
+                            unavailable={sessionBar.unavailable}
+                            loading={sessionBar.loading}
+                          />
+                        ) : null}
+                        {showWeekly ? (
+                          <UsageBar
+                            label="7d"
+                            usedPercent={weeklyBar.usedPercent}
+                            unavailable={weeklyBar.unavailable}
+                            loading={weeklyBar.loading}
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {showAll ? <DetailedUsageBars limits={limits} now={null} /> : null}
                   </View>
                 </View>
               )

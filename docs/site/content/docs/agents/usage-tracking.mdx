@@ -14,6 +14,14 @@ Orca reads local usage state for Claude Code, Codex, Gemini, OpenCode, Kimi Code
 
 Orca reads the local usage state each agent maintains on disk (under `~/.claude`, `~/.codex`, and the Gemini/OpenCode equivalents). No API calls, no extra auth. This means the readout is only as fresh as the agent's own bookkeeping — numbers update when the agent writes, not in real time.
 
+## External usage sources (aiuse)
+
+Orca can also borrow quota figures from other tools on this machine. Today that's **aiuse**, a usage tracker that reads providers Orca has no reader for.
+
+Turn it on under [Settings → Accounts](/docs/settings) → **External usage sources**; every source is off by default. With aiuse on, Orca shows usage for providers it cannot read itself and fills windows its own reader leaves empty — including the Claude Fable weekly cap. Orca's own readings always take precedence; borrowed figures are marked "Via aiuse" in the usage tooltip.
+
+The data is aiuse's own snapshot cache on this machine (`~/.cache/aiuse/snapshots/latest.json`). Orca re-reads it on every usage refresh and asks `aiuse sample` to bring the cache up to date when aiuse considers it stale — so, like Orca's other reads, numbers are only as fresh as the tool's own bookkeeping.
+
 ## Multi-account accounting
 
 The status bar always reflects the _active_ account. Other configured accounts are visible in the account switcher with their own usage.
@@ -32,6 +40,8 @@ Rows without live numbers show a short status instead: **Loading usage…**, **n
 ### Mobile
 
 On the companion app, open the host **Accounts** screen for the same switcher/usage readout. When Codex has earned **rate-limit reset** credits, spend one from that screen (see [Mobile companion](/docs/mobile)).
+
+The phone shows Claude and Codex by default. Turn on **Show all providers** — a setting in the app itself, off by default — and the Home **Account usage** card and the **Accounts** screen render every provider the host reports, with the extra windows (Fable weekly, monthly, per-model buckets) where a provider has them.
 
 ## Estimated cost (Stats)
 

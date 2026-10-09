@@ -64,6 +64,16 @@ describe('isProviderConfigured', () => {
     ).toBe(true)
     expect(isProviderConfigured(provider('idle'))).toBe(true)
   })
+
+  it('shows a provider whose figures come from an external usage source', () => {
+    // Why: Orca could not read this provider itself, but the external source did.
+    const session = { usedPercent: 25, windowMinutes: 300, resetsAt: null, resetDescription: null }
+    const usageMetadata = { externalSource: 'aiuse' }
+    expect(isProviderConfigured(provider('unavailable', { session, usageMetadata }))).toBe(true)
+    expect(isProviderConfigured(provider('unavailable', { session }))).toBe(false)
+    // Provenance alone, with no figures, proves nothing.
+    expect(isProviderConfigured(provider('unavailable', { usageMetadata }))).toBe(false)
+  })
 })
 
 function usageSettings(overrides: Partial<UsageProviderSettings> = {}): UsageProviderSettings {
@@ -72,6 +82,7 @@ function usageSettings(overrides: Partial<UsageProviderSettings> = {}): UsagePro
     claudeManagedAccounts: [],
     opencodeSessionCookie: '',
     geminiCliOAuthEnabled: false,
+    aiuseUsageSourceEnabled: false,
     antigravityUsageConfigured: false,
     minimaxCookieConfigured: false,
     minimaxApiKeyConfigured: false,
@@ -143,6 +154,10 @@ describe('hasUsageProviderSettings', () => {
     expect(hasUsageProviderSettings(usageSettings({ minimaxCookieConfigured: true }))).toBe(true)
     expect(hasUsageProviderSettings(usageSettings({ minimaxApiKeyConfigured: true }))).toBe(true)
     expect(hasUsageProviderSettings(usageSettings({ grokAuthConfigured: true }))).toBe(true)
+  })
+
+  it('treats the aiuse usage source toggle as a configured usage setting', () => {
+    expect(hasUsageProviderSettings(usageSettings({ aiuseUsageSourceEnabled: true }))).toBe(true)
   })
 
   it('does not treat empty or unloaded settings as configured', () => {

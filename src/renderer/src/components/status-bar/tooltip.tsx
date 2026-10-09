@@ -319,6 +319,7 @@ export function ProviderPanel({
     )
   }
 
+  const externalSource = p.usageMetadata?.externalSource
   const updatedAgo = p.updatedAt ? `Updated ${formatTimeAgo(p.updatedAt)}` : 'Not yet updated'
   const resetCreditCount =
     showResetCredits && p.provider === 'codex'
@@ -337,6 +338,13 @@ export function ProviderPanel({
           {name}
         </div>
         <div className={faintClass}>{updatedAgo}</div>
+        {externalSource ? (
+          <div className={faintClass}>
+            {translate('auto.components.status.bar.tooltip.4995b31636', 'Via {{value0}}', {
+              value0: externalSource
+            })}
+          </div>
+        ) : null}
         {resetCreditCount !== null && resetCreditCount !== undefined ? (
           <div className={mutedClass}>
             {resetCreditCount === 1

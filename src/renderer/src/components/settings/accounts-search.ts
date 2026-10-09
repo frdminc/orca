@@ -249,6 +249,31 @@ export const getAccountsCursorSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
+export const getAccountsExternalUsageSourcesSearchEntries = createLocalizedCatalog(() => [
+  {
+    title: translate(
+      'auto.components.settings.accounts.search.b7aa1bba7b',
+      'External usage sources'
+    ),
+    description: translate(
+      'auto.components.settings.accounts.search.0afd44c44b',
+      'Read account quota from other tools on this machine, such as aiuse.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('auto.components.settings.accounts.search.63031a1150', 'aiuse'),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.ff164818f0', 'external'),
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.c739e70e33',
+        'usage source'
+      ),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.c759741d77', 'quota'),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.0b2b4b75f3', 'cswap'),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.78b7193f82', 'codexbar'),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
+    ]
+  }
+])
+
 export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   ...getAccountsLocationSearchEntries(),
   ...getAccountsClaudeSearchEntries(),
@@ -257,5 +282,6 @@ export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsS
   ...getAccountsOpencodeSearchEntries(),
   ...getAccountsMiniMaxSearchEntries(),
   ...getAccountsGrokSearchEntries(),
-  ...getAccountsCursorSearchEntries()
+  ...getAccountsCursorSearchEntries(),
+  ...getAccountsExternalUsageSourcesSearchEntries()
 ])

@@ -65,6 +65,37 @@ function makeSnapshot(): unknown {
   }
 }
 
+const EXTRA_PROVIDER_SLOTS = [
+  ['gemini', 'gemini'],
+  ['opencodeGo', 'opencode-go'],
+  ['kimi', 'kimi'],
+  ['antigravity', 'antigravity'],
+  ['minimax', 'minimax'],
+  ['grok', 'grok'],
+  ['cursor', 'cursor']
+] as const
+
+function makeWindow(usedPercent: number): Record<string, unknown> {
+  return { usedPercent, windowMinutes: 300, resetsAt: 500, resetDescription: null }
+}
+
+function makeLimits(provider: string): Record<string, unknown> {
+  return {
+    provider,
+    session: makeWindow(10),
+    weekly: makeWindow(20),
+    fableWeekly: makeWindow(30),
+    monthly: makeWindow(40),
+    buckets: [
+      { ...makeWindow(50), name: 'Auto' },
+      { ...makeWindow(60), name: 'API' }
+    ],
+    updatedAt: 100,
+    error: null,
+    status: 'ok'
+  }
+}
+
 function setPath(root: unknown, path: string[], value: unknown): void {
   let current: unknown = root
   for (const segment of path.slice(0, -1)) {
@@ -123,6 +154,83 @@ describe('decodeAccountsSnapshot', () => {
     setPath(snapshot, path, value)
 
     expect(() => decodeAccountsSnapshot(snapshot)).toThrow('Invalid accounts snapshot from host')
+  })
+
+  it('decodes every provider slot with its detailed windows and metadata', () => {
+    const raw = makeSnapshot()
+    for (const [slot, provider] of EXTRA_PROVIDER_SLOTS) {
+      setPath(raw, ['rateLimits', slot], makeLimits(provider))
+    }
+    setPath(raw, ['rateLimits', 'codex', 'planType'], 'plus')
+    setPath(raw, ['rateLimits', 'codex', 'usageMetadata'], {
+      externalSource: 'aiuse',
+      externalCollectedAt: 90,
+      source: 'cli'
+    })
+
+    const snapshot = decodeAccountsSnapshot(raw)
+
+    for (const [slot, provider] of EXTRA_PROVIDER_SLOTS) {
+      expect(snapshot.rateLimits[slot]?.provider).toBe(provider)
+    }
+    const cursor = snapshot.rateLimits.cursor
+    expect(cursor?.fableWeekly?.usedPercent).toBe(30)
+    expect(cursor?.monthly?.usedPercent).toBe(40)
+    expect(cursor?.buckets?.map((bucket) => bucket.name)).toEqual(['Auto', 'API'])
+    expect(snapshot.rateLimits.codex?.planType).toBe('plus')
+    expect(snapshot.rateLimits.codex?.usageMetadata?.externalSource).toBe('aiuse')
+    expect(snapshot.rateLimits.codex?.usageMetadata?.source).toBe('cli')
+  })
+
+  it('decodes a host that omits the newer provider slots and metadata', () => {
+    const snapshot = decodeAccountsSnapshot(makeSnapshot())
+
+    for (const [slot] of EXTRA_PROVIDER_SLOTS) {
+      expect(snapshot.rateLimits[slot]).toBeUndefined()
+    }
+    expect(snapshot.rateLimits.codex?.planType).toBeUndefined()
+    expect(snapshot.rateLimits.codex?.usageMetadata).toBeUndefined()
+  })
+
+  it('keeps a null provider slot as null', () => {
+    const raw = makeSnapshot()
+    setPath(raw, ['rateLimits', 'cursor'], null)
+
+    expect(decodeAccountsSnapshot(raw).rateLimits.cursor).toBeNull()
+  })
+
+  it.each([
+    ['an unknown provider id', { ...makeLimits('cursor'), provider: 'future-agent' }],
+    ['the wrong provider id', makeLimits('grok')],
+    ['a malformed window', { ...makeLimits('cursor'), monthly: { usedPercent: 'lots' } }]
+  ])('drops a newer provider slot carrying %s without rejecting the snapshot', (_name, value) => {
+    const raw = makeSnapshot()
+    setPath(raw, ['rateLimits', 'cursor'], value)
+    setPath(raw, ['rateLimits', 'gemini'], makeLimits('gemini'))
+
+    const snapshot = decodeAccountsSnapshot(raw)
+
+    expect(snapshot.rateLimits.cursor).toBeUndefined()
+    expect(snapshot.rateLimits.gemini?.provider).toBe('gemini')
+    expect(snapshot.rateLimits.codex?.provider).toBe('codex')
+  })
+
+  it('still rejects an unknown provider id in the Codex slot, which gates account actions', () => {
+    const snapshot = makeSnapshot()
+    setPath(snapshot, ['rateLimits', 'codex', 'provider'], 'future-agent')
+
+    expect(() => decodeAccountsSnapshot(snapshot)).toThrow('Invalid accounts snapshot from host')
+  })
+
+  it('drops malformed decorative metadata instead of rejecting the snapshot', () => {
+    const snapshot = makeSnapshot()
+    setPath(snapshot, ['rateLimits', 'codex', 'planType'], 7)
+    setPath(snapshot, ['rateLimits', 'codex', 'usageMetadata'], { externalSource: 42 })
+
+    const decoded = decodeAccountsSnapshot(snapshot)
+
+    expect(decoded.rateLimits.codex?.planType).toBeUndefined()
+    expect(decoded.rateLimits.codex?.usageMetadata?.externalSource).toBeUndefined()
   })
 
   it('rejects a host target that smuggles a WSL distro', () => {

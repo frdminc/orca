@@ -399,6 +399,9 @@ export type GlobalSettings = {
   minimaxEndpoint: MiniMaxEndpoint
   /** Extract OAuth credentials from the local Gemini CLI for rate-limit fetching. Off by default (explicit opt-in). */
   geminiCliOAuthEnabled: boolean
+  // External usage sources: each switch lets Orca merge one external program's quota figures into usage.
+  /** Read account quota from the aiuse CLI's snapshot cache and merge it into usage; see docs/reference/external-usage-sources.md. Off by default (explicit opt-in). */
+  aiuseUsageSourceEnabled: boolean
   /** Per-agent CLI command overrides. A missing key means use the catalog default binary name. */
   agentCmdOverrides: Partial<Record<TuiAgent, string>>
   /** Custom CODEX_HOME for Codex session-history discovery (defaults to ~/.codex).

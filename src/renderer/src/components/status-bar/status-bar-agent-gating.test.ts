@@ -30,6 +30,13 @@ describe('isStatusBarItemAvailable', () => {
     expect(isStatusBarItemAvailable('grok', ['claude', 'kimi'])).toBe(false)
   })
 
+  it('keeps CLI items visible when an external usage source supplies their figures', () => {
+    // Why: aiuse can know a CLI that is not on Orca's PATH.
+    expect(isStatusBarItemAvailable('claude', [], true)).toBe(true)
+    expect(isStatusBarItemAvailable('grok', ['claude'], true)).toBe(true)
+    expect(isStatusBarItemAvailable('claude', [], false)).toBe(false)
+  })
+
   it('shows CLI items detected on PATH', () => {
     expect(isStatusBarItemAvailable('claude', ['claude'])).toBe(true)
     expect(isStatusBarItemAvailable('codex', ['codex', 'claude'])).toBe(true)

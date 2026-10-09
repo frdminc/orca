@@ -45,6 +45,10 @@ export type UsageRateLimitMetadata = {
   lastSuccessfulSource?: UsageRateLimitSource
   /** Unix ms timestamp before which usage refetches should not be attempted (from HTTP Retry-After). */
   retryAtMs?: number
+  /** Id of the external usage source that supplied or completed these figures, e.g. 'aiuse'. */
+  externalSource?: string
+  /** Unix ms when that external source collected its figures; can be older than updatedAt. */
+  externalCollectedAt?: number
 }
 
 export type ProviderRateLimits = {

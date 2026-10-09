@@ -18,15 +18,19 @@ import { styles } from '../../../src/accounts/mobile-accounts-screen-styles'
 import { useNow } from '../../../src/hooks/use-now'
 import { ClaudeIcon, OpenAIIcon } from '../../../src/components/AgentIcons'
 import {
+  type AccountProviderKey,
   type AccountsSnapshot,
-  type ProviderKey,
   decodeAccountsSnapshot,
+  DetailedUsageBars,
   getActiveProviderRateLimits,
+  getAdditionalUsageProviders,
   getInactiveProviderUsage,
   getUsageBarState,
   getWindowResetLabel,
   hasActiveProviderUsage,
-  UsageBar
+  UsageBar,
+  UsageOnlyProviderSection,
+  useShowAllUsageProviders
 } from '../../../src/components/AccountUsage'
 import {
   getActiveCodexAccountIdForRateLimitTarget,
@@ -48,6 +52,7 @@ export default function AccountsScreen() {
   const [refreshing, setRefreshing] = useState(false)
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null)
   const [clockEnabled, setClockEnabled] = useState(false)
+  const [showAllProviders] = useShowAllUsageProviders()
 
   const acceptSnapshot = useCallback((nextSnapshot: AccountsSnapshot) => {
     setSnapshot(nextSnapshot)
@@ -152,7 +157,7 @@ export default function AccountsScreen() {
   }, [acceptSnapshot, client, rejectInvalidSnapshot])
 
   const selectAccount = useCallback(
-    async (provider: ProviderKey, accountId: string | null) => {
+    async (provider: AccountProviderKey, accountId: string | null) => {
       if (!client) {
         return
       }
@@ -190,7 +195,7 @@ export default function AccountsScreen() {
     [client, refresh, snapshot]
   )
 
-  const renderProviderSection = (provider: ProviderKey, title: string) => {
+  const renderProviderSection = (provider: AccountProviderKey, title: string) => {
     if (!snapshot) {
       return null
     }
@@ -240,6 +245,11 @@ export default function AccountsScreen() {
                     resetText={getWindowResetLabel(activeUsage, 'weekly', now)}
                   />
                 </View>
+              ) : null}
+              {activeAccountId === null &&
+              showAllProviders &&
+              hasActiveProviderUsage(activeUsage) ? (
+                <DetailedUsageBars limits={activeUsage} now={now} />
               ) : null}
             </View>
             <View style={styles.rowTrailing}>
@@ -295,6 +305,7 @@ export default function AccountsScreen() {
                         resetText={getWindowResetLabel(usage, 'weekly', now)}
                       />
                     </View>
+                    {showAllProviders ? <DetailedUsageBars limits={usage} now={now} /> : null}
                     {usage?.error ? (
                       <Text style={styles.errorText} numberOfLines={1}>
                         {usage.error}
@@ -381,6 +392,16 @@ export default function AccountsScreen() {
           <>
             {renderProviderSection('claude', 'Claude')}
             {renderProviderSection('codex', 'Codex')}
+            {showAllProviders
+              ? getAdditionalUsageProviders(snapshot).map((provider) => (
+                  <UsageOnlyProviderSection
+                    key={provider}
+                    provider={provider}
+                    usage={getActiveProviderRateLimits(snapshot, provider)}
+                    now={now}
+                  />
+                ))
+              : null}
             <View style={styles.footerHint}>
               <User size={14} color={colors.textMuted} />
               <Text style={styles.footerHintText}>

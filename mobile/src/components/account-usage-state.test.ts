@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  getActiveProviderRateLimits,
+  getAdditionalUsageProviders,
+  getDetailedUsageWindows,
+  getExternalSourceCaption,
+  getHomeUsageProviders,
   getInactiveProviderUsage,
+  getProviderDisplayName,
+  getProviderId,
   getUsageBarState,
   getWindowResetLabel,
   hasActiveProviderUsage,
+  hasAnyRenderableUsage,
   hasRenderableUsage,
+  isUsageProviderShown,
+  USAGE_PROVIDER_ORDER,
   type AccountsSnapshot,
   type InactiveAccountUsage,
-  type ProviderRateLimits
+  type ProviderKey,
+  type ProviderRateLimits,
+  type RateLimitWindow
 } from './account-usage-state'
 
 function makeLimits(overrides: Partial<ProviderRateLimits> = {}): ProviderRateLimits {
@@ -32,6 +44,7 @@ function makeSnapshot(
     codexAccounts?: AccountsSnapshot['codex']['accounts']
     inactiveClaudeAccounts?: InactiveAccountUsage[]
     inactiveCodexAccounts?: InactiveAccountUsage[]
+    extraLimits?: Partial<Record<ProviderKey, ProviderRateLimits | null>>
   } = {}
 ): AccountsSnapshot {
   return {
@@ -51,9 +64,14 @@ function makeSnapshot(
       claudeTarget: { runtime: 'host', wslDistro: null },
       codexTarget: { runtime: 'host', wslDistro: null },
       inactiveClaudeAccounts: overrides.inactiveClaudeAccounts ?? [],
-      inactiveCodexAccounts: overrides.inactiveCodexAccounts ?? []
+      inactiveCodexAccounts: overrides.inactiveCodexAccounts ?? [],
+      ...overrides.extraLimits
     }
   }
+}
+
+function makeWindow(usedPercent: number, resetsAt: number | null = null): RateLimitWindow {
+  return { usedPercent, windowMinutes: 300, resetsAt, resetDescription: null }
 }
 
 describe('hasActiveProviderUsage', () => {
@@ -207,5 +225,125 @@ describe('getUsageBarState', () => {
       unavailable: false,
       loading: true
     })
+  })
+})
+
+describe('provider catalogue', () => {
+  it('lists every provider in the desktop status-bar order with its display name', () => {
+    expect(USAGE_PROVIDER_ORDER.map(getProviderDisplayName)).toEqual([
+      'Claude',
+      'Codex',
+      'Gemini',
+      'Antigravity',
+      'OpenCode Go',
+      'Kimi',
+      'MiniMax',
+      'Grok',
+      'Cursor'
+    ])
+    expect(getProviderId('opencodeGo')).toBe('opencode-go')
+  })
+
+  it('reads any provider slot and treats a slot an older host omitted as absent', () => {
+    const cursor = makeLimits({ provider: 'cursor', status: 'ok' })
+    const snapshot = makeSnapshot({ extraLimits: { cursor } })
+
+    expect(getActiveProviderRateLimits(snapshot, 'cursor')).toBe(cursor)
+    expect(getActiveProviderRateLimits(snapshot, 'gemini')).toBeNull()
+  })
+})
+
+describe('isUsageProviderShown', () => {
+  it('mirrors the desktop rule: hide unavailable and empty fetches, keep errors', () => {
+    expect(isUsageProviderShown(null)).toBe(false)
+    expect(isUsageProviderShown(makeLimits({ status: 'unavailable' }))).toBe(false)
+    expect(isUsageProviderShown(makeLimits({ status: 'fetching' }))).toBe(false)
+    expect(isUsageProviderShown(makeLimits({ status: 'ok' }))).toBe(true)
+    expect(isUsageProviderShown(makeLimits({ status: 'error', error: 'timeout' }))).toBe(true)
+    expect(isUsageProviderShown(makeLimits({ status: 'fetching', monthly: makeWindow(5) }))).toBe(
+      true
+    )
+  })
+
+  it('shows figures supplied by an external source even when Orca reports unavailable', () => {
+    const limits = makeLimits({
+      status: 'unavailable',
+      monthly: makeWindow(12),
+      usageMetadata: { externalSource: 'aiuse' }
+    })
+    expect(isUsageProviderShown(limits)).toBe(true)
+    expect(isUsageProviderShown({ ...limits, monthly: null })).toBe(false)
+  })
+})
+
+describe('provider lists', () => {
+  const snapshot = makeSnapshot({
+    claudeLimits: makeLimits({ status: 'ok', session: makeWindow(10) }),
+    extraLimits: {
+      cursor: makeLimits({ provider: 'cursor', status: 'ok', monthly: makeWindow(20) }),
+      gemini: makeLimits({ provider: 'gemini', status: 'unavailable' }),
+      opencodeGo: makeLimits({ provider: 'opencode-go', status: 'error', error: 'expired' }),
+      grok: null
+    }
+  })
+
+  it('adds the shown non-account providers in display order', () => {
+    expect(getAdditionalUsageProviders(snapshot)).toEqual(['opencodeGo', 'cursor'])
+  })
+
+  it('keeps Home to exactly Claude and Codex when the preference is off', () => {
+    expect(getHomeUsageProviders(snapshot, false)).toEqual(['claude'])
+    expect(getHomeUsageProviders(snapshot, true)).toEqual(['claude', 'opencodeGo', 'cursor'])
+  })
+
+  it('counts a host whose only usage is a non-account provider only when all are shown', () => {
+    const cursorOnly = makeSnapshot({
+      extraLimits: { cursor: makeLimits({ provider: 'cursor', status: 'ok' }) }
+    })
+    expect(hasAnyRenderableUsage(cursorOnly, false)).toBe(false)
+    expect(hasAnyRenderableUsage(cursorOnly, true)).toBe(true)
+  })
+})
+
+describe('detailed usage windows', () => {
+  it('lists Fable weekly, monthly and each bucket that the host reported', () => {
+    const limits = makeLimits({
+      fableWeekly: makeWindow(30, 47 * 60_000),
+      monthly: makeWindow(40),
+      buckets: [
+        { ...makeWindow(50), name: 'Auto' },
+        { ...makeWindow(60), name: 'API' }
+      ]
+    })
+
+    expect(getDetailedUsageWindows(limits, 0)).toEqual([
+      { key: 'fableWeekly', label: 'Fable weekly', usedPercent: 30, resetLabel: 'Resets in 47m' },
+      { key: 'monthly', label: 'Monthly', usedPercent: 40, resetLabel: null },
+      { key: 'bucket:0:Auto', label: 'Auto', usedPercent: 50, resetLabel: null },
+      { key: 'bucket:1:API', label: 'API', usedPercent: 60, resetLabel: null }
+    ])
+    expect(getDetailedUsageWindows(limits, null)[0]?.resetLabel).toBeNull()
+  })
+
+  it('returns nothing for a provider with only the 5h/7d pair', () => {
+    expect(getDetailedUsageWindows(makeLimits({ session: makeWindow(1) }), 0)).toEqual([])
+    expect(getDetailedUsageWindows(null, 0)).toEqual([])
+  })
+
+  it('exposes Fable weekly and monthly through the bar-state selector', () => {
+    const limits = makeLimits({ status: 'ok', monthly: makeWindow(70) })
+    expect(getUsageBarState(limits, 'monthly')).toEqual({
+      usedPercent: 70,
+      unavailable: false,
+      loading: false
+    })
+    expect(getUsageBarState(limits, 'fableWeekly').unavailable).toBe(true)
+  })
+
+  it('names the external source that supplied the figures', () => {
+    expect(
+      getExternalSourceCaption(makeLimits({ usageMetadata: { externalSource: 'aiuse' } }))
+    ).toBe('via aiuse')
+    expect(getExternalSourceCaption(makeLimits())).toBeNull()
   })
 })
