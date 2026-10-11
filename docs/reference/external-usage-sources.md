@@ -138,22 +138,22 @@ own **Show all providers** preference — see the user doc
 ## The aiuse source
 
 The first source, `src/main/rate-limits/external-sources/aiuse/`, is the
-reference implementation of every rule above. Its contract (specifics marked
-"(verify)" were not yet in the tree when this page was written):
+reference implementation of every rule above. Its contract (checked against
+the code and against a real cache file on 2026-10-09):
 
 - reads `$XDG_CACHE_HOME/aiuse/snapshots/latest.json`, default
   `~/.cache/aiuse/snapshots/latest.json`;
 - accepts only a snapshot with `"complete": true`; figures live in
   `.snapshot.accounts[]`;
 - treats the snapshot as fresh for 1500 s — aiuse's own
-  `analysis.fresh_threshold_seconds` default (verify);
+  `analysis.fresh_threshold_seconds` default (`AIUSE_FRESH_THRESHOLD_MS`);
 - when stale, runs `aiuse sample` — aiuse's self-throttling sampler; never
-  `aiuse --json`, `--live`, or `--force` (verify) — through `runProcess`, then
+  `aiuse --json`, `--live`, or `--force` — through `runProcess`, then
   re-reads the snapshot;
 - maps aiuse service names to Orca provider ids: `claude`, `codex`, `cursor`,
   `opencode-go`, `gemini`, `antigravity`, `grok`, `kimi`, `minimax`; other
-  services are skipped, and aiuse's `disabled_services` is honoured (verify);
-- slots windows by shape (verify): `pool_family` `'fable'` → `fableWeekly`;
+  services are skipped, and aiuse's `disabled_services` is honoured;
+- slots windows by shape: `pool_family` `'fable'` → `fableWeekly`;
   300 min → `session`; 10080 min → `weekly`; ≥ 28 days → `monthly`; any other
   window → a bucket named by its label.
 
